@@ -2,9 +2,11 @@
 
 Block pre-roll and mid-roll ads on Twitch live streams with [uBlock Origin](https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/). This script looks for an ad-free Twitch stream at your selected quality. If every source shows ads, playback waits until live video returns.
 
+[Setup](#how-to-block-twitch-ads-in-firefox) · [Troubleshooting](#troubleshooting) · [Privacy](#privacy) · [Contributing](#contributing) · [Credits](#credits) · [MIT license](#license)
+
 ## How to block Twitch ads in Firefox
 
-Disable other Twitch ad blockers first. You'll need one script URL and one filter.
+Use **Firefox with the full uBlock Origin extension**. These steps require the advanced settings in uBlock Origin and won't work in uBlock Origin Lite. Disable other Twitch ad blockers before you start.
 
 ### 1. Add the script URL
 
@@ -46,6 +48,18 @@ The script can temporarily use a lower resolution when that’s the only ad-free
 
 Apply your changes and restart Firefox.
 
+## Privacy
+
+The script requests backup streams directly from Twitch. Regular backup requests can reuse your Twitch session headers. The extra playback token requests at startup omit cookies and account headers.
+
+Custom preferences are stored in your browser's local storage for Twitch. The script keeps recent playback diagnostics in memory and has no external logging service.
+
+## Contributing
+
+[Check existing issues](https://github.com/W-A-T-T-E/Twitch-AdBlock/issues) before opening a new one. Include your Firefox, uBlock Origin and script versions, steps to reproduce, and whether the problem occurred at startup or mid-stream. Describe what you expected and what happened. **Keep cookies, tokens, signed stream URLs and unedited console logs out of public reports.**
+
+For pull requests, describe the change and how you tested it. The [script](./twitch-adblock-ublock-origin.js) runs without a build step. Keep the uBlock Origin header on line 1 and avoid blank lines, which end the resource. To check JavaScript syntax with Node.js on macOS or Linux, run `tail -n +2 twitch-adblock-ublock-origin.js | node --check`.
+
 ## Credits
 
 - [Nello (Nello1717)](https://github.com/Nello1717/TwitchAdBlock) created **Twitch AdBlock HQ**. This project builds on v1.3.4 and its approach to selecting backup streams and merging HLS playlists.
@@ -54,4 +68,9 @@ Apply your changes and restart Firefox.
 
 This version adds extra backup sources at stream startup, preloads selected 360p segments and helps Firefox recover from short gaps in buffered video.
 
-[Source code](./twitch-adblock-ublock-origin.js) · [MIT license](./LICENSE)
+## License
+
+This project and the upstream projects credited above use the [MIT License](./LICENSE). Keep the copyright notices and permission notice with copies or substantial portions of the software.
+
+- Copyright © 2026 Nello · [Twitch AdBlock HQ license](https://github.com/Nello1717/TwitchAdBlock/blob/main/LICENSE)
+- Copyright © 2020–present TwitchAdSolutions Contributors · [Original license](https://github.com/pixeltris/TwitchAdSolutions/blob/master/LICENSE) · [Fork license](https://github.com/ryanbr/TwitchAdSolutions/blob/master/LICENSE)
