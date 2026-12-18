@@ -8,32 +8,45 @@ Block pre-roll and mid-roll ads on Twitch live streams with [uBlock Origin](http
 
 Use **Firefox with the full uBlock Origin extension**. These steps require the advanced settings in uBlock Origin and won't work in uBlock Origin Lite. Disable other Twitch ad blockers before you start.
 
-### 1. Add the script URL
+### 1. Open advanced settings
 
-1. Click the **uBlock Origin** icon in Firefox and open the **Dashboard**.
-2. Under **Settings**, check **I am an advanced user** and click the gears next to it.
-3. Find [`userResourcesLocation`](https://github.com/gorhill/uBlock/wiki/Advanced-settings#userresourceslocation) with **Ctrl+F**. Save its current value so you can undo the change.
-4. Replace `unset` or your previous Twitch script URL with **one** of the URLs below. Keep unrelated URLs separated by spaces. Click **Apply changes**.
+Click the **uBlock Origin** icon in Firefox and open the **Dashboard**. In **Settings**, scroll down to **Advanced**. Check **I am an advanced user**, then click the gears next to it.
 
-**Automatic updates** — Use this URL once to follow `main`. Future changes to the script will run on Twitch when uBlock Origin refreshes the resource. Choose this option if you trust future changes from this repository.
+![Settings tab with the advanced user checkbox and gears highlighted](./docs/images/settings.png)
+
+### 2. Choose one script URL
+
+Find [`userResourcesLocation`](https://github.com/gorhill/uBlock/wiki/Advanced-settings#userresourceslocation) with **Ctrl+F** or **Cmd+F**. Save its current value so you can undo the change.
+
+Replace only `unset` or your previous Twitch URL with **one** of the URLs below. Keep unrelated URLs separated by spaces. Click **Apply changes**.
+
+![Advanced settings with the word unset highlighted beside userResourcesLocation and the Apply changes button above](./docs/images/resource.png)
+
+**Fixed version (v1.0.0, recommended)**
+
+Use this URL to choose when to update. The `v1.0.0` part names [this release](https://github.com/W-A-T-T-E/Twitch-AdBlock/releases/tag/v1.0.0).
+
+```text
+https://raw.githubusercontent.com/W-A-T-T-E/Twitch-AdBlock/v1.0.0/twitch-adblock-ublock-origin.js
+```
+
+**Automatic updates**
+
+Use this URL if you want uBlock Origin to pick up future changes from `main`. Those changes can run on Twitch without asking you again.
 
 ```text
 https://raw.githubusercontent.com/W-A-T-T-E/Twitch-AdBlock/main/twitch-adblock-ublock-origin.js
 ```
 
-**Fixed version** — Use this URL instead to stay on `1.3.4-handoff.10` until you choose to update.
+### 3. Add the Twitch filter
 
-```text
-https://raw.githubusercontent.com/W-A-T-T-E/Twitch-AdBlock/22cb7ac2f7a4fe978dcda5ec30f39fd60b0b5034/twitch-adblock-ublock-origin.js
-```
-
-### 2. Add the Twitch filter
-
-Open **My filters** in the dashboard. Add this line once and click **Apply changes**.
+Open **My filters** in the dashboard. Make sure **Enable my custom filters** is checked. Add this line once and click **Apply changes**.
 
 ```text
 twitch.tv##+js(twitch-videoad)
 ```
+
+![My filters with the Twitch filter on its own line and Apply changes highlighted](./docs/images/filters.png)
 
 **Restart Firefox** and open a Twitch live stream.
 
@@ -43,7 +56,7 @@ twitch.tv##+js(twitch-videoad)
 
 Check that the URL is in `userResourcesLocation` and the filter is in **My filters**. Leave the URL out of **Filter lists**.
 
-To check the installed version, open the Firefox Web Console in the Twitch tab with **Ctrl+Shift+K** (**Cmd+Option+K** on Mac), reload the page and search for `[TwitchAdBlockHQ]`. The startup message includes the version, for example `v1.3.4-handoff.10 active`.
+To check the installed version, open the Firefox Web Console in the Twitch tab with **Ctrl+Shift+K** (**Cmd+Option+K** on Mac), reload the page and search for `[TwitchAdBlockHQ]`. The startup message includes the version, for example `v1.0.0 active`.
 
 ### Why does the video switch to 360p or pause?
 
@@ -51,18 +64,21 @@ The script can temporarily use a lower resolution when that’s the only ad-free
 
 ## Updates and removal
 
-- **Switch from a fixed version** — Replace your old URL with the [automatic URL](#1-add-the-script-url) once. Keep the existing filter.
-- **Automatic updates** — Leave automatic filter list updates enabled in uBlock Origin. When uBO [updates filter assets](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1662-L1672), it [reloads custom resources](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238). Updates can take time. Reload open Twitch tabs after a refresh to use the new script.
-- **Manual updates** — Replace the fixed URL with the new fixed URL from this README when you want to upgrade.
-- **Remove** — Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
+- **Fixed version** - To upgrade, replace your Twitch URL with the latest [fixed version URL](#2-choose-one-script-url). An older URL with a long string of letters and numbers points to a specific Git commit. It still works for that older version.
+- **Automatic updates** - Switch to the `main` URL once and leave automatic filter list updates enabled. When uBlock Origin [updates its filter lists](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1662-L1672), it [reloads custom resources](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238). This can take time. Reload open Twitch tabs after a refresh.
+- **Remove** - Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
 
 After editing the URL or filter, apply your changes and restart Firefox.
 
 ## Privacy
 
-The script requests backup streams directly from Twitch. Regular backup requests can reuse your Twitch session headers. The extra playback token requests at startup omit cookies and account headers.
+**Who can see what I watch?** [Twitch](https://legal.twitch.com/en/legal/privacy-notice/) sees which channel you open and your IP address. This script asks Twitch for other versions of the same stream to find one without ads. It can start loading short video clips in advance, which uses extra data.
 
-Custom preferences are stored in your browser's local storage for Twitch. The script keeps recent playback diagnostics in memory and has no external logging service.
+**What happens when I’m signed in?** The script reads the temporary sign-in information your browser sends to Twitch. It can reuse that information and your device ID when asking Twitch for backup streams. Twitch can link those requests to your account. Some extra checks at startup skip sign-in information and cookies. You never need to give the script your password.
+
+**What stays in my browser?** The script saves your preferences in Firefox’s storage for Twitch. The tab keeps track of the current channel and up to 60 recent playback events, such as a change in video quality or a restart. Reloading or closing the tab clears that record. The script does not save your sign-in details in its preferences.
+
+**What gets shared with this project?** The script sends no viewing history, sign-in details or diagnostics to the maintainers. uBlock Origin contacts GitHub to download or refresh the script. [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) can see your IP address and which script URL you requested. Anything you post in a public GitHub issue is visible to everyone.
 
 ## Contributing
 
@@ -78,9 +94,11 @@ For pull requests, describe the change and how you tested it. The [script](./twi
 
 This version adds extra backup sources at stream startup, preloads selected 360p segments and helps Firefox recover from short gaps in buffered video.
 
+The setup images show highlighted examples rendered from the English [uBlock Origin 1.77.4 interface](https://github.com/gorhill/uBlock/tree/1.77.4) by Raymond Hill and contributors.
+
 ## License
 
-This project and the upstream projects credited above use the [MIT License](./LICENSE). Keep the copyright notices and permission notice with copies or substantial portions of the software.
+This script and the Twitch projects it builds on use the [MIT License](./LICENSE). Keep the copyright notices and permission notice with copies or substantial portions of the software.
 
 - Copyright © 2026 Nello · [Twitch AdBlock HQ license](https://github.com/Nello1717/TwitchAdBlock/blob/main/LICENSE)
-- Copyright © 2020–present TwitchAdSolutions Contributors · [Original license](https://github.com/pixeltris/TwitchAdSolutions/blob/master/LICENSE) · [Fork license](https://github.com/ryanbr/TwitchAdSolutions/blob/master/LICENSE)
+- Copyright © 2020-present TwitchAdSolutions Contributors · [Original license](https://github.com/pixeltris/TwitchAdSolutions/blob/master/LICENSE) · [Fork license](https://github.com/ryanbr/TwitchAdSolutions/blob/master/LICENSE)

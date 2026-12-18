@@ -45,7 +45,7 @@ twitch-videoad.js text/javascript
 (function (root) {
     'use strict';
     if (/(^|\.)twitch\.tv$/.test(document.location.hostname) === false) { return; }
-    const VERSION = '1.3.4-handoff.10';
+    const VERSION = '1.0.0';
     const MESSAGE_TAG = '__twitchAdBlockHQ';
     const SETTINGS_STORAGE_KEY = 'twitchAdBlockHQ.settings';
     const DEFAULT_SETTINGS = {
