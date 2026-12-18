@@ -86,29 +86,45 @@ The script can temporarily use a lower resolution when that’s the only ad-free
 
 ## Updates and removal
 
-- **Fixed version:**
-  - To upgrade, replace your Twitch URL with the latest [fixed version URL](#2-choose-one-script-url). An older URL with a long string of letters and numbers points to a specific Git commit. It still works for that older version.
-- **Automatic updates:**
-  - Switch to the `main` URL once and leave automatic filter list updates enabled. When uBlock Origin [updates its filter lists](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1662-L1672), it [reloads custom resources](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238). This can take time. Reload open Twitch tabs after a refresh.
-- **Remove:**
-  - Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
+* **Fixed version:**
+  * To upgrade, replace your Twitch URL with the latest [fixed version URL](#2-choose-one-script-url). An older URL with a long string of letters and numbers points to a specific Git commit. It still works for that older version.
+* **Automatic updates:**
+  * Switch to the `main` URL once and leave automatic filter list updates enabled. When uBlock Origin [updates its filter lists](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1662-L1672), it [reloads custom resources](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238). This can take time. Reload open Twitch tabs after a refresh.
+* **Remove:**
+  * Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
 
 After editing the URL or filter, apply your changes and restart Firefox.
 
 ## Privacy
 
-**What do the project maintainers receive?** The script does not send your IP address, viewing history, sign-in token or diagnostics to the project maintainers. Anything you post in a public GitHub issue is visible to everyone.
+**What does the script send to the project maintainers?**
 
-**Who sees my IP address and why?** When you connect to a server, it sees the public IP address of your connection so it can send data back. This is a normal part of browsing and streaming.
+Nothing. The maintainers receive no IP address, viewing history, Twitch token or diagnostics from the script.
 
-- [Twitch](https://legal.twitch.com/en/legal/privacy-notice/) and its video servers see that address when you watch a stream, even without this script. Twitch sees which channel you open. The script requests other versions of the same stream and may preload short video segments, which uses extra bandwidth.
-- [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) sees that address and the requested script URL when uBlock Origin downloads or refreshes the script.
+**Does the script read my Twitch password?**
 
-**What happens when I’m signed in?** Twitch uses a temporary token to recognize your signed-in session. The script reads that token from the `Authorization` header of requests your browser already sends to Twitch. It never reads your password.
+No. You sign in directly with Twitch. The script never asks for or reads your password.
 
-When requesting a backup stream, the script can send the token and your device and session IDs back to Twitch. Twitch can link those requests to your account. The script keeps the token in memory and does not save it in your preferences. Its extra startup checks for stream access omit the token and cookies.
+**What does the script use when I’m signed in?**
 
-**What stays in my browser?** The script saves your preferences in Firefox’s storage for Twitch. The tab keeps track of the current channel and up to 60 recent playback events, such as a change in video quality or a restart. Reloading or closing the tab clears that record.
+Your browser already sends Twitch a temporary access token so Twitch can recognize your session. The script reads this token from those requests and keeps it in the tab’s memory. It never saves the token in your preferences.
+
+The script sends the token **only to Twitch** when requesting access to a backup stream. It can include your device and session IDs, so Twitch can link the request to your account. The extra stream access checks at startup omit the token and cookies.
+
+**Who sees my IP address and why?**
+
+Servers see the public IP address of your connection so they can send data back. This is a normal part of browsing and streaming.
+
+* [Twitch](https://legal.twitch.com/en/legal/privacy-notice/) and its video servers see that address when you watch a stream, even without this script. Twitch sees which channel you open. The script requests other versions of the same stream and may preload short video segments, which uses extra bandwidth.
+* [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) sees that address and the requested script URL when uBlock Origin downloads or refreshes the script.
+
+**What stays in my browser?**
+
+The script saves your preferences in Firefox’s storage for Twitch. The tab keeps track of the current channel and up to 60 recent playback events, such as a change in video quality or a restart. Reloading or closing the tab clears that record.
+
+**Who can see what I post in a GitHub issue?**
+
+Anyone can read this project’s public issues, including comments and screenshots. Remove personal details, cookies and access tokens before posting.
 
 ## Contributing
 
