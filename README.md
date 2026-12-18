@@ -1,5 +1,7 @@
 # Twitch AdBlock for Firefox and uBlock Origin
 
+**[Yeah, yeah, I know what I’m doing. Just give me the links.](#script-urls)**
+
 Block pre-roll and mid-roll ads on Twitch live streams with [uBlock Origin](https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/). This script looks for an ad-free Twitch stream at your selected quality. If every source shows ads, playback waits until live video returns.
 
 [Setup](#how-to-block-twitch-ads-in-firefox) · [Updates](#updates-and-removal) · [Troubleshooting](#troubleshooting) · [Privacy](#privacy) · [Contributing](#contributing) · [Credits](#credits) · [MIT license](#license)
@@ -43,6 +45,8 @@ Open **Settings** and scroll down to **Advanced**. Check **I am an advanced user
 Replace only `unset` or your previous Twitch URL with **one** of the URLs below. Keep unrelated URLs separated by spaces. Click **Apply changes**.
 
 ![Advanced settings with the word unset highlighted beside userResourcesLocation and the Apply changes button above](./docs/images/resource.png)
+
+<a name="script-urls"></a>
 
 **Fixed version (v1.0.0, recommended)**
 
