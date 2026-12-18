@@ -10,13 +10,35 @@ Use **Firefox with the full uBlock Origin extension**. These steps require the a
 
 ### 1. Open advanced settings
 
-Click the **uBlock Origin** icon in Firefox and open the **Dashboard**. In **Settings**, scroll down to **Advanced**. Check **I am an advanced user**, then click the gears next to it.
+**The yellow-orange boxes in the images show where to click and which values to check or change.**
+
+Choose either way to open the [uBlock Origin dashboard](https://github.com/gorhill/uBlock/wiki/Dashboard).
+
+**From the Firefox toolbar**
+
+Click the **uBlock Origin** shield in the toolbar, then click the **gears** at the bottom right of the popup (**Open the dashboard**). If the gears are hidden, click **More** until they appear.
+
+![Firefox toolbar with the uBlock Origin shield highlighted and the dashboard gears marked in the open popup](./docs/images/dashboard.png)
+
+**Or from `about:addons`**
+
+Type `about:addons` in the Firefox address bar and press **Enter**. Select **Extensions**, then click the **three dots** next to **uBlock Origin**.
+
+![Firefox Add-ons Manager with about:addons, Extensions and the three-dot menu on the uBlock Origin card highlighted](./docs/images/addons.png)
+
+Choose **Preferences** (**Options** on Windows) to open the dashboard.
+
+![uBlock Origin menu in Firefox with Preferences highlighted](./docs/images/preferences.png)
+
+**In the dashboard**
+
+Open **Settings** and scroll down to **Advanced**. Check **I am an advanced user**, then click the **gears** next to that checkbox.
 
 ![Settings tab with the advanced user checkbox and gears highlighted](./docs/images/settings.png)
 
 ### 2. Choose one script URL
 
-Find [`userResourcesLocation`](https://github.com/gorhill/uBlock/wiki/Advanced-settings#userresourceslocation) with **Ctrl+F** or **Cmd+F**. Save its current value so you can undo the change.
+[`userResourcesLocation`](https://github.com/gorhill/uBlock/wiki/Advanced-settings#userresourceslocation) is usually near the end of the advanced settings list. You can also press **Ctrl+F** (**Cmd+F** on Mac) and search for `userResourcesLocation`. Save its current value so you can undo the change.
 
 Replace only `unset` or your previous Twitch URL with **one** of the URLs below. Keep unrelated URLs separated by spaces. Click **Apply changes**.
 
@@ -64,21 +86,29 @@ The script can temporarily use a lower resolution when that’s the only ad-free
 
 ## Updates and removal
 
-- **Fixed version** - To upgrade, replace your Twitch URL with the latest [fixed version URL](#2-choose-one-script-url). An older URL with a long string of letters and numbers points to a specific Git commit. It still works for that older version.
-- **Automatic updates** - Switch to the `main` URL once and leave automatic filter list updates enabled. When uBlock Origin [updates its filter lists](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1662-L1672), it [reloads custom resources](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238). This can take time. Reload open Twitch tabs after a refresh.
-- **Remove** - Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
+- **Fixed version:**
+  - To upgrade, replace your Twitch URL with the latest [fixed version URL](#2-choose-one-script-url). An older URL with a long string of letters and numbers points to a specific Git commit. It still works for that older version.
+- **Automatic updates:**
+  - Switch to the `main` URL once and leave automatic filter list updates enabled. When uBlock Origin [updates its filter lists](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1662-L1672), it [reloads custom resources](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238). This can take time. Reload open Twitch tabs after a refresh.
+- **Remove:**
+  - Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
 
 After editing the URL or filter, apply your changes and restart Firefox.
 
 ## Privacy
 
-**Who can see what I watch?** [Twitch](https://legal.twitch.com/en/legal/privacy-notice/) sees which channel you open and your IP address. This script asks Twitch for other versions of the same stream to find one without ads. It can start loading short video clips in advance, which uses extra data.
+**What do the project maintainers receive?** The script does not send your IP address, viewing history, sign-in token or diagnostics to the project maintainers. Anything you post in a public GitHub issue is visible to everyone.
 
-**What happens when I’m signed in?** The script reads the temporary sign-in information your browser sends to Twitch. It can reuse that information and your device ID when asking Twitch for backup streams. Twitch can link those requests to your account. Some extra checks at startup skip sign-in information and cookies. You never need to give the script your password.
+**Who sees my IP address and why?** When you connect to a server, it sees the public IP address of your connection so it can send data back. This is a normal part of browsing and streaming.
 
-**What stays in my browser?** The script saves your preferences in Firefox’s storage for Twitch. The tab keeps track of the current channel and up to 60 recent playback events, such as a change in video quality or a restart. Reloading or closing the tab clears that record. The script does not save your sign-in details in its preferences.
+- [Twitch](https://legal.twitch.com/en/legal/privacy-notice/) and its video servers see that address when you watch a stream, even without this script. Twitch sees which channel you open. The script requests other versions of the same stream and may preload short video segments, which uses extra bandwidth.
+- [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) sees that address and the requested script URL when uBlock Origin downloads or refreshes the script.
 
-**What gets shared with this project?** The script sends no viewing history, sign-in details or diagnostics to the maintainers. uBlock Origin contacts GitHub to download or refresh the script. [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) can see your IP address and which script URL you requested. Anything you post in a public GitHub issue is visible to everyone.
+**What happens when I’m signed in?** Twitch uses a temporary token to recognize your signed-in session. The script reads that token from the `Authorization` header of requests your browser already sends to Twitch. It never reads your password.
+
+When requesting a backup stream, the script can send the token and your device and session IDs back to Twitch. Twitch can link those requests to your account. The script keeps the token in memory and does not save it in your preferences. Its extra startup checks for stream access omit the token and cookies.
+
+**What stays in my browser?** The script saves your preferences in Firefox’s storage for Twitch. The tab keeps track of the current channel and up to 60 recent playback events, such as a change in video quality or a restart. Reloading or closing the tab clears that record.
 
 ## Contributing
 
@@ -94,7 +124,7 @@ For pull requests, describe the change and how you tested it. The [script](./twi
 
 This version adds extra backup sources at stream startup, preloads selected 360p segments and helps Firefox recover from short gaps in buffered video.
 
-The setup images show highlighted examples rendered from the English [uBlock Origin 1.77.4 interface](https://github.com/gorhill/uBlock/tree/1.77.4) by Raymond Hill and contributors.
+The setup images are highlighted examples based on the English interfaces of [Mozilla Firefox](https://www.firefox.com/) and [uBlock Origin 1.77.4](https://github.com/gorhill/uBlock/tree/1.77.4) by Raymond Hill and contributors.
 
 ## License
 
