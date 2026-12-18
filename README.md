@@ -74,23 +74,64 @@ twitch.tv##+js(twitch-videoad)
 
 ![My filters with the Twitch filter on its own line and Apply changes highlighted](./docs/images/filters.png)
 
-**First, reload your Twitch tab** or open a live stream in a new tab. If uBlock Origin is still downloading the script, give it a moment and reload the tab again.
+**Keep Firefox open** while uBlock Origin downloads the script. Reload your Twitch tab or open a live stream in a new tab. [Check which version is running](#how-do-i-check-which-script-version-is-running). If you see the expected version followed by `active`, you’re done.
 
-**If reloading doesn’t work, quit Firefox completely.** Close all Firefox windows, including any private windows. On macOS, use **Firefox → Quit Firefox** (**Cmd+Q**). Once Firefox has fully closed, reopen it once and visit Twitch.
+**If the script still hasn’t started after a reload, restart Firefox once.** Close all Firefox windows, including any private windows. On macOS, use **Firefox → Quit Firefox** (**Cmd+Q**). Once Firefox has fully closed, reopen it and visit Twitch. This is normally a one-time step during setup, if needed at all.
 
-> **After restarting Firefox, the Twitch tab may stay blank with a spinning loading icon.** uBlock Origin can temporarily pause page loads while it prepares its filter lists and scripts. If it needs to download any of them, this can take longer. [Give uBlock Origin time to finish](#why-is-the-tab-blank-right-after-firefox-starts) before trying to reload the tab.
+> **After a restart, the Twitch tab may stay blank with a spinning loading icon.** This is most likely when uBlock Origin needs to download the script or filter lists. [Give uBlock Origin time to finish](#why-is-the-tab-blank-right-after-firefox-starts) instead of restarting Firefox again.
 
 ## Troubleshooting
 
+### How do I check which script version is running?
+
+1. Open a live stream on [Twitch](https://www.twitch.tv/) in Firefox. Keep that tab selected.
+2. Press the keys in the **Open Web Console** column together. Firefox opens the tab’s [Web Console](https://firefox-source-docs.mozilla.org/devtools-user/web_console/index.html), usually at the bottom or side of the tab. Select **Console** if another panel is open.
+
+   | System | Open Web Console | Reload Twitch |
+   | --- | --- | --- |
+   | Windows | **Ctrl + Shift + K** | **Ctrl + R** |
+   | Linux | **Ctrl + Shift + K** | **Ctrl + R** |
+   | macOS | **Command + Option + K** | **Command + R** |
+
+3. Click the **trash can** in the Console toolbar to clear old messages. Make sure **Logs** is enabled. In the example below, the blue text means it’s already on.
+4. Click **Filter Output** next to the funnel icon and type `TwitchAdBlockHQ`. Leave the `>>` command line at the bottom empty. You don’t need to run any code.
+
+   ![Firefox Web Console with the trash can, Filter Output box and enabled Logs button highlighted](./docs/images/console-filter.png)
+
+5. Keep the Console open. Click Firefox’s **Reload** button next to the address bar or use the reload shortcut above.
+
+   ![Firefox toolbar with the circular Reload arrow highlighted to the left of the Twitch address](./docs/images/reload.png)
+
+6. Wait for Twitch to load. Look for the version number followed by `active` in the Console output.
+
+   ![Web Console filtered by TwitchAdBlockHQ with v1.0.0 active highlighted in the startup message](./docs/images/console-version.png)
+
+   ```text
+   [TwitchAdBlockHQ] v1.0.0 active (fallback: lowres)
+   ```
+
+**What does the result mean?**
+
+The `active` message confirms that the script started in this tab. It doesn’t guarantee that an ad-free stream is available.
+
+* **Fixed version**
+  * Compare the version with the one in your URL. For example, `/v1.0.0/` should show `v1.0.0 active`.
+* **Automatic updates**
+  * Open the [current script on `main`](https://raw.githubusercontent.com/W-A-T-T-E/Twitch-AdBlock/main/twitch-adblock-ublock-origin.js) in another tab. Search for `const VERSION` with **Ctrl + F** (**Command + F** on macOS) and compare the number in quotes with the Console message.
+* **No line with `active`**
+  * Check that **Logs** is enabled and the filter reads `TwitchAdBlockHQ`. If the line is still missing, [check the URL and filter](#why-am-i-still-seeing-twitch-ads), then reload the Twitch tab.
+* **Different version**
+  * Check the URL you selected in [step 2](#2-choose-one-script-url). If you use `main`, [automatic updates can take time](#updates-and-removal).
+
 ### Why is the tab blank right after Firefox starts?
 
-On startup, uBlock Origin can [pause network requests while it loads filter lists](https://github.com/gorhill/uBlock/wiki/Dashboard:-Filter-lists#suspend-network-activity-until-all-filter-lists-are-loaded). If it also needs to [download the script](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238), a slow download can delay the page before the script runs. Leave Firefox open and reload the tab once uBlock Origin is ready.
+Firefox can open the tab while uBlock Origin is still [waiting for its filter lists to load](https://github.com/gorhill/uBlock/wiki/Dashboard:-Filter-lists#suspend-network-activity-until-all-filter-lists-are-loaded). This can delay the page before the Twitch script even starts. The script can’t prevent that delay. To avoid an unnecessary wait during setup, leave Firefox open and reload just the Twitch tab. You don’t need to change any additional uBlock Origin settings.
+
+**You shouldn’t have to wait for a fresh download every time Firefox starts.** uBlock Origin normally [reuses a cached copy](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238). It may download the script again when you switch to a new version, when [filter lists update](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1662-L1672) or when the cache is cleared. This can happen even with a fixed URL.
 
 ### Why am I still seeing Twitch ads?
 
-Check that the URL is in `userResourcesLocation` and the filter is in **My filters**. Leave the URL out of **Filter lists**.
-
-To check the installed version, open the Firefox Web Console in the Twitch tab with **Ctrl+Shift+K** (**Cmd+Option+K** on Mac), reload the page and search for `[TwitchAdBlockHQ]`. The startup message includes the version, for example `v1.0.0 active`.
+Check that the URL is in `userResourcesLocation` and `twitch.tv##+js(twitch-videoad)` is in **My filters** with **Enable my custom filters** checked. Leave the URL out of **Filter lists**. Then [verify the running version](#how-do-i-check-which-script-version-is-running) in the Twitch tab.
 
 ### Why does the video switch to 360p or pause?
 
@@ -140,7 +181,7 @@ Anyone can read this project’s public issues, including comments and screensho
 
 ## Contributing
 
-[Check existing issues](https://github.com/W-A-T-T-E/Twitch-AdBlock/issues) before opening a new one. Include your Firefox, uBlock Origin and script versions, steps to reproduce, and whether the problem occurred at startup or mid-stream. Describe what you expected and what happened. **Keep cookies, tokens, signed stream URLs and unedited console logs out of public reports.**
+Before opening a GitHub issue, [verify the running script version](#how-do-i-check-which-script-version-is-running) and [check existing issues](https://github.com/W-A-T-T-E/Twitch-AdBlock/issues). Report the version shown next to `active` or mention that the message was missing. Include your Firefox and uBlock Origin versions, steps to reproduce, and whether the problem occurred at startup or mid-stream. Describe what you expected and what happened. **Keep cookies, tokens, signed stream URLs and unedited console logs out of public reports.**
 
 For pull requests, describe the change and how you tested it. The [script](./twitch-adblock-ublock-origin.js) runs without a build step. Keep the uBlock Origin header on line 1 and avoid blank lines, which end the resource. To check JavaScript syntax with Node.js on macOS or Linux, run `tail -n +2 twitch-adblock-ublock-origin.js | node --check`.
 
@@ -152,7 +193,7 @@ For pull requests, describe the change and how you tested it. The [script](./twi
 
 This version adds extra backup sources at stream startup, preloads selected 360p segments and helps Firefox recover from short gaps in buffered video.
 
-The setup images are highlighted examples based on the English interfaces of [Mozilla Firefox](https://www.firefox.com/) and [uBlock Origin 1.77.4](https://github.com/gorhill/uBlock/tree/1.77.4) by Raymond Hill and contributors.
+The setup and troubleshooting images are highlighted examples based on the English interfaces of [Mozilla Firefox](https://www.firefox.com/) and [uBlock Origin 1.77.4](https://github.com/gorhill/uBlock/tree/1.77.4) by Raymond Hill and contributors.
 
 ## License
 
