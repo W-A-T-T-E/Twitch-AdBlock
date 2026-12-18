@@ -45,7 +45,7 @@ twitch-videoad.js text/javascript
 (function (root) {
     'use strict';
     if (/(^|\.)twitch\.tv$/.test(document.location.hostname) === false) { return; }
-    const VERSION = '1.3.4-handoff.9';
+    const VERSION = '1.3.4-handoff.10';
     const MESSAGE_TAG = '__twitchAdBlockHQ';
     const SETTINGS_STORAGE_KEY = 'twitchAdBlockHQ.settings';
     const DEFAULT_SETTINGS = {
@@ -79,8 +79,6 @@ twitch-videoad.js text/javascript
         hideDisplayAds: true,
         // Show a notice on the player while an ad is being blocked, and a clear "Ad break" screen while waiting.
         showBanner: true,
-        // Claim the channel points bonus ("Claim Bonus" next to the points balance) as soon as it appears. Logged in only.
-        autoClaimBonus: false,
         debug: false,
         // Advanced: override values from TUNING below, e.g. { sessionWaitMs: 2000 }.
         tuning: {},
@@ -106,12 +104,13 @@ twitch-videoad.js text/javascript
         holdRefreshMs: 2000, // Playlist refresh interval while the player is paused for an ad
         holdStaleMs: 15000, // Allow normal playback recovery if the worker stops seeing new ad segments
         maxHoldMs: 300000, // Stop refreshing on the player's behalf after this long
-        sessionReportMs: 5000, // How often the worker sends the page its backup session table for diagnostics()
         holdPauseDelayMs: 1500, // Pause the player this long after a hold starts, before its quality selection reacts
     };
-    // Public web client values, used until the page's own requests reveal the current ones.
-    const DEFAULT_CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko';
-    const DEFAULT_TOKEN_HASH = 'ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9';
+    // Public fallbacks until Twitch supplies current values. The client ID identifies
+    // the web app. The SHA-256 hash identifies the GraphQL PlaybackAccessToken query.
+    // The user's actual playback token only arrives in the response.
+    const DEFAULT_TWITCH_WEB_CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko';
+    const DEFAULT_PLAYBACK_QUERY_HASH = 'ed230aa1e33e07eebb8928504583da78a5173989fadfb1ac94be06a04f3cdbe9';
     // -----------------------------------------------------------------------------------------------------------------
     // HLS playlist helpers. Pure functions: injected into the player's Web Worker and covered by the unit tests.
     // -----------------------------------------------------------------------------------------------------------------
@@ -379,7 +378,7 @@ twitch-videoad.js text/javascript
         // sources, and vseq is what the player sees after gaps have been closed.
         // Deduplicate by gseq before mapping to vseq in appendToTimeline.
         function createTimeline() {
-            return { segments: [], lastGseq: -1, pdtOffsets: {}, virtual: false, skipToLive: false, heldRefreshes: 0 };
+            return { segments: [], lastGseq: -1, pdtOffsets: {}, virtual: false, skipToLive: false };
         }
         // Sequence numbers shown to the player, shared by every variant of a stream so quality switches stay aligned.
         // They equal the channel-wide sequence until content is skipped (e.g. while holding during an ad); the gap is
@@ -527,7 +526,6 @@ twitch-videoad.js text/javascript
         const standbySegments = new Map();
         const standbyMaxAgeMs = 8000;
         const standbyMaxBytes = 2 * 1024 * 1024;
-        let simulation = { until: 0, includeBackups: false };
         let nextId = 1;
         const now = () => Date.now();
         const log = (...args) => {
@@ -543,9 +541,6 @@ twitch-videoad.js text/javascript
             } else if (data.type === 'settings') {
                 settings = data.value;
                 tuning = Object.assign({}, init.tuning, settings.tuning);
-            } else if (data.type === 'simulate-ad') {
-                simulation = { until: now() + data.seconds * 1000, includeBackups: !!data.includeBackups };
-                log('simulating ad for', data.seconds, 's', data.includeBackups ? '(including backups)' : '');
             } else if (data.type === 'page-fetch-result') {
                 const resolve = pendingPageFetches.get(data.id);
                 if (resolve) {
@@ -806,10 +801,9 @@ twitch-videoad.js text/javascript
             const { stream, variant, timeline } = entry;
             stream.lastVariant = variant;
             keepSessionsWarm(stream);
-            const simulating = simulation.until > now();
             const main = Lib.parseMedia(text, entry.memo);
             Lib.rememberSequence(entry.memo, main);
-            const mainShowingAd = simulating || Lib.isShowingAd(main);
+            const mainShowingAd = Lib.isShowingAd(main);
             if (!mainShowingAd) {
                 if (Lib.newestLiveSegment(main)) {
                     if (stream.mainAdSince) stream.firstBreak = false;
@@ -819,10 +813,10 @@ twitch-videoad.js text/javascript
                 }
             } else if (!stream.mainAdSince) {
                 stream.mainAdSince = now();
-                stream.preroll = settings.prerollBackups && !simulating && stream.firstBreak &&
+                stream.preroll = settings.prerollBackups && stream.firstBreak &&
                     (stream.sequence.lastGseq < 0 || now() - stream.openedAt < tuning.prerollWindowMs);
             }
-            const mainClean = !simulating && !main.hasAdMarkers && !Lib.hasAdSegments(main);
+            const mainClean = !main.hasAdMarkers && !Lib.hasAdSegments(main);
             const mainEdge = Lib.newestLiveSegment(main);
             if (!mainShowingAd && mainEdge && !main.endList) prepareStandby(entry, mainEdge.gseq);
             if (!mainClean) stream.cleanSince = 0;
@@ -886,7 +880,6 @@ twitch-videoad.js text/javascript
             const usingBackup = !!source && source.id !== 'main';
             const mode = !source ? 'hold' : usingBackup ? (source.exact ? 'backup' : 'lowres') : 'main';
             const channelBreak = mainShowingAd && inChannelBreak(stream);
-            postSessionReport();
             reportStatus(stream, {
                 adActive: mainShowingAd || usingBackup,
                 mode,
@@ -963,11 +956,9 @@ twitch-videoad.js text/javascript
         }
         function markSessionFailed(stream, session, reason) {
             session.state = 'failed';
-            session.error = String(reason);
             const failure = stream.failures.get(session.key) || { count: 0, at: 0 };
             failure.count++;
             failure.at = now();
-            failure.error = String(reason);
             stream.failures.set(session.key, failure);
             log(`backup ${session.key} failed (${failure.count}x): ${reason}`);
         }
@@ -1091,8 +1082,8 @@ twitch-videoad.js text/javascript
         async function requestAccessToken(login, { playerType, platform, startup }) {
             const variables = Object.assign({}, startup ? {} : gql.tokenVariables, { isLive: true, login, isVod: false, vodID: '', playerType, platform });
             const body = { operationName: gql.tokenOperationName || 'PlaybackAccessToken', variables };
-            if (gql.tokenHash || !gql.tokenQuery) {
-                body.extensions = { persistedQuery: { version: 1, sha256Hash: gql.tokenHash || init.defaults.tokenHash } };
+            if (gql.playbackQueryHash || !gql.tokenQuery) {
+                body.extensions = { persistedQuery: { version: 1, sha256Hash: gql.playbackQueryHash || init.defaults.playbackQueryHash } };
             } else {
                 body.query = gql.tokenQuery;
             }
@@ -1121,7 +1112,6 @@ twitch-videoad.js text/javascript
         async function pickBackup(entry, unavailable = {}) {
             const { stream, variant, timeline } = entry;
             const preferred = entry.source;
-            const simulatingBackups = simulation.includeBackups && simulation.until > now();
             const startup = stream.preroll && settings.prerollBackups;
             if (startup) ensureSessions(stream, false, true);
             ensureSessions(stream, startup);
@@ -1164,7 +1154,7 @@ twitch-videoad.js text/javascript
                     const breakStart = stream.mainAdSince;
                     result = await pollSession(stream, session, match);
                     if (finished) {
-                        if (breakStart && breakStart === stream.mainAdSince && !simulatingBackups && result?.exact &&
+                        if (breakStart && breakStart === stream.mainAdSince && result?.exact &&
                             !result.showingAd && !result.playlist.endList && result.newest) {
                             entry.lateHD ??= new Map();
                             entry.lateHD.set(session.key, { session, at: now(), breakStart, result });
@@ -1174,12 +1164,12 @@ twitch-videoad.js text/javascript
                 }
                 if (!result) return skip('playlist unavailable');
                 if (result.playlist.endList) return skip('ended');
-                if (result.showingAd || (simulatingBackups && result.kind === 'full')) {
+                if (result.showingAd) {
                     if (result.kind === 'full') {
                         fullAds.add(session.playerType);
                         if (fullAds.size >= 2 && contiguous.length) release();
                     }
-                    return skip(result.showingAd ? 'ad' : 'simulated ad');
+                    return skip('ad');
                 }
                 if (!result.newest || result.newest.gseq < stream.sequence.offsetSince) return skip('no usable segment');
                 if (!result.exact && (settings.fallbackMode !== 'lowres' || result.variant.height < settings.minFallbackHeight)) return skip('quality excluded');
@@ -1312,36 +1302,6 @@ twitch-videoad.js text/javascript
             if (unavailable) full.unavailable = unavailable;
             post({ type: 'status', status: full });
         }
-        // Snapshot of the backup sessions for twitchAdBlockHQ.diagnostics(). The page can't see the worker's state, so
-        // "why did it wait instead of showing a lower quality?" can only be answered from here.
-        function sessionReport() {
-            const time = now();
-            const seconds = (value) => (value ? Math.round((time - value) / 1000) : 0);
-            return [...streams.values()].map((stream) => ({
-                channel: stream.channel,
-                playing: stream.lastVariant ? stream.lastVariant.label : null,
-                codec: stream.lastVariant ? stream.lastVariant.codec : null,
-                adActive: !!stream.mainAdSince,
-                adForSeconds: seconds(stream.mainAdSince),
-                channelBreak: inChannelBreak(stream),
-                sessions: [...stream.sessions.values(), ...stream.startupSessions.values()].map((session) => ({
-                    key: session.key,
-                    state: session.state,
-                    ageSeconds: seconds(session.createdAt),
-                    adForSeconds: seconds(session.adSince),
-                    qualities: session.variants.filter((v) => v.height).map((v) => v.label).join(',') || null,
-                    codec: (session.variants.find((v) => v.height) || {}).codec || null,
-                    error: session.error || null,
-                })),
-                failures: [...stream.failures.entries()].map(([key, failure]) => `${key}: ${failure.count}x, last ${seconds(failure.at)}s ago (${failure.error || 'unknown'})`),
-            }));
-        }
-        let lastSessionReportAt = 0;
-        function postSessionReport() {
-            if (now() - lastSessionReportAt < tuning.sessionReportMs) return;
-            lastSessionReportAt = now();
-            post({ type: 'sessions', streams: sessionReport() });
-        }
         log('worker hooks installed');
     }
     // -----------------------------------------------------------------------------------------------------------------
@@ -1370,7 +1330,6 @@ twitch-videoad.js text/javascript
     const gqlContext = {};
     let settings = loadSettings();
     let lastStatus = null;
-    let workerReport = null;
     if (typeof root.twitchAdSolutionsVersion !== 'undefined') {
         console.warn('[TwitchAdBlockHQ] Another Twitch ad blocking script (TwitchAdSolutions) is active. Use only one of them.');
     }
@@ -1407,7 +1366,7 @@ twitch-videoad.js text/javascript
         if (Array.isArray(value.backupPlayerTypes)) result.backupPlayerTypes = value.backupPlayerTypes.map(String).filter(Boolean);
         if (Array.isArray(value.fallbackPlayerTypes)) result.fallbackPlayerTypes = value.fallbackPlayerTypes.map(String).filter(Boolean);
         if (value.forcePlayerType === null || typeof value.forcePlayerType === 'string') result.forcePlayerType = value.forcePlayerType || null;
-        for (const key of ['prerollBackups', 'pauseDuringHold', 'resumeAtLiveEdge', 'keepBackupsWarm', 'hideDisplayAds', 'showBanner', 'autoClaimBonus', 'debug']) {
+        for (const key of ['prerollBackups', 'pauseDuringHold', 'resumeAtLiveEdge', 'keepBackupsWarm', 'hideDisplayAds', 'showBanner', 'debug']) {
             if (typeof value[key] === 'boolean') result[key] = value[key];
         }
         result.tuning = {};
@@ -1452,25 +1411,10 @@ twitch-videoad.js text/javascript
         Object.defineProperty(fn, 'name', { value: name, configurable: true });
         return fn;
     }
-    // Client-side ads are delivered outside the stream, so playlist handling can't remove them. Counting the requests
-    // tells an ad break the script can block apart from one Twitch runs on the page itself.
-    const clientAdRequests = { total: 0, byType: {}, lastAt: 0 };
-    function noteClientAdRequest(url) {
-        if (!String(url).includes('edge.ads.twitch.tv')) return;
-        const type = /[?&]bp=(\w+)/.exec(url);
-        const key = type ? type[1] : 'unknown';
-        clientAdRequests.total++;
-        clientAdRequests.lastAt = Date.now();
-        clientAdRequests.byType[key] = (clientAdRequests.byType[key] || 0) + 1;
-        if (settings.debug && (clientAdRequests.byType[key] === 1 || clientAdRequests.byType[key] % 10 === 0)) {
-            console.log(`[TwitchAdBlockHQ] client-side ad request (${key}) #${clientAdRequests.byType[key]}, stream ad blocking active: ${!!(lastStatus && lastStatus.adActive)}`);
-        }
-    }
     function hookFetch() {
         root.fetch = maskAsNative(function (input, init) {
             try {
                 const url = typeof input === 'string' ? input : input && input.url;
-                noteClientAdRequest(url);
                 if (url && url.startsWith('https://gql.twitch.tv/') && init) {
                     captureGqlContext(init);
                     if (typeof init.body === 'string' && init.body.includes('PlaybackAccessToken')) {
@@ -1485,13 +1429,6 @@ twitch-videoad.js text/javascript
             }
             return realFetch.apply(this, arguments);
         }, 'fetch');
-        if (settings.debug) {
-            const realOpen = XMLHttpRequest.prototype.open;
-            XMLHttpRequest.prototype.open = maskAsNative(function (method, url) {
-                noteClientAdRequest(url);
-                return realOpen.apply(this, arguments);
-            }, 'open');
-        }
     }
     function captureGqlContext(init) {
         const update = {
@@ -1522,9 +1459,9 @@ twitch-videoad.js text/javascript
         for (const operation of Array.isArray(body) ? body : [body]) {
             if (!operation || !operation.variables || !String(operation.operationName).startsWith('PlaybackAccessToken') || !operation.variables.isLive) continue;
             const hash = operation.extensions && operation.extensions.persistedQuery && operation.extensions.persistedQuery.sha256Hash;
-            if ((hash && hash !== gqlContext.tokenHash) || (!hash && operation.query && operation.query !== gqlContext.tokenQuery)) {
+            if ((hash && hash !== gqlContext.playbackQueryHash) || (!hash && operation.query && operation.query !== gqlContext.tokenQuery)) {
                 gqlContext.tokenOperationName = operation.operationName;
-                gqlContext.tokenHash = hash || null;
+                gqlContext.playbackQueryHash = hash || null;
                 gqlContext.tokenQuery = hash ? null : operation.query;
                 gqlContext.tokenVariables = Object.assign({}, operation.variables);
                 broadcast({ type: 'gql', value: Object.assign({}, gqlContext) });
@@ -1606,7 +1543,7 @@ twitch-videoad.js text/javascript
     // page's closure. Pass new dependencies through init or define them inside
     // the serialized functions. Later updates travel through tagged messages.
     function buildWorkerSource(twitchSource) {
-        const init = { messageTag: MESSAGE_TAG, settings, tuning: TUNING, gql: gqlContext, defaults: { clientId: DEFAULT_CLIENT_ID, tokenHash: DEFAULT_TOKEN_HASH } };
+        const init = { messageTag: MESSAGE_TAG, settings, tuning: TUNING, gql: gqlContext, defaults: { clientId: DEFAULT_TWITCH_WEB_CLIENT_ID, playbackQueryHash: DEFAULT_PLAYBACK_QUERY_HASH } };
         const prelude = `(function () {\n'use strict';\n(${workerMain.toString()})(${JSON.stringify(init)}, self, ${createPlaylistLib.toString()});\n})();\n`;
         // Keep a leading "use strict" directive of Twitch's worker in first position.
         const directive = /^\s*(['"])use strict\1;?/.exec(twitchSource);
@@ -1622,8 +1559,6 @@ twitch-videoad.js text/javascript
                 handleWorkerPageFetch(worker, data);
             } else if (data.type === 'status') {
                 onStatus(data.status);
-            } else if (data.type === 'sessions') {
-                workerReport = { at: Date.now(), streams: data.streams };
             }
         });
     }
@@ -1642,7 +1577,7 @@ twitch-videoad.js text/javascript
     const events = [];
     function note(type, detail) {
         events.push(Object.assign({ at: new Date().toISOString().slice(11, 23), type }, detail));
-        if (events.length > 200) events.splice(0, events.length - 200);
+        if (events.length > 60) events.shift();
         if (settings.debug) console.log(`[TwitchAdBlockHQ] ${type}`, detail ? JSON.stringify(detail) : '');
     }
     // 'hold' pauses the player: a starving player would lower its automatic quality and stop requesting playlists.
@@ -1836,43 +1771,6 @@ twitch-videoad.js text/javascript
         }
         setInterval(hideDisplayAds, 1000);
     }
-    // Channel points: while you watch logged in, Twitch offers a bonus every ~15 minutes as a "Claim Bonus" button next
-    // to the points balance under the chat. Click it the way a viewer would.
-    const bonus = { clicks: 0, lastClickAt: 0 };
-    function startBonusClaimer() {
-        setInterval(claimBonus, 5000);
-    }
-    function claimBonus() {
-        if (!settings.autoClaimBonus || Date.now() - bonus.lastClickAt < 10000) return;
-        const button = findBonusButton();
-        if (!button || button.disabled) return;
-        bonus.lastClickAt = Date.now();
-        bonus.clicks++;
-        note('claiming the channel points bonus', { page: root.location.pathname });
-        button.click();
-    }
-    function findBonusButton() {
-        const summary = document.querySelector('[data-test-selector="community-points-summary"], .community-points-summary');
-        if (!summary) return null;
-        const icon = summary.querySelector('.claimable-bonus__icon');
-        if (icon && icon.closest('button')) return icon.closest('button');
-        // Twitch's newer chat layout renders the button without that class: recognise it by the component behind it,
-        // which holds the available claim. Other buttons here (the points balance) aren't inside that component.
-        for (const button of summary.querySelectorAll('button')) {
-            const claimer = findClaimComponent(button);
-            if (claimer) return claimer.getClaim() ? button : null;
-        }
-        return null;
-    }
-    function findClaimComponent(element) {
-        const key = Object.keys(element).find((name) => name.startsWith('__reactFiber$') || name.startsWith('__reactInternalInstance$'));
-        let fiber = key ? element[key] : null;
-        for (let depth = 0; fiber && depth < 40; depth++, fiber = fiber.return) {
-            const node = fiber.stateNode;
-            if (node && typeof node.getClaim === 'function' && node.props && typeof node.props.claimCommunityPoints === 'function') return node;
-        }
-        return null;
-    }
     // Twitch can leave the channel's offline artwork over a playing video after
     // a hold. The artwork contains no DOM text, so an OFFLINE text check misses it.
     let suppressedPoster = null;
@@ -1922,37 +1820,23 @@ twitch-videoad.js text/javascript
             break;
         }
     }
-    // Per-second playback samples of the stream's video element, for diagnostics.
-    const samples = [];
-    function startPlaybackSampler() {
-        let previous = null;
+    // Compare only two frames to detect stale offline artwork. A source change
+    // resets the comparison even if Twitch reuses the same video element.
+    function startOfflinePosterGuard() {
+        let previous;
         setInterval(() => {
             const video = findVideo();
-            if (!video) {
+            if (!video || !lastStatus || document.visibilityState !== 'visible') {
                 previous = null;
                 restoreOfflinePoster();
                 return;
             }
-            const quality = typeof video.getVideoPlaybackQuality === 'function' ? video.getVideoPlaybackQuality() : null;
-            const current = { time: video.currentTime, frames: quality ? quality.totalVideoFrames : 0, dropped: quality ? quality.droppedVideoFrames : 0, at: performance.now() };
-            current.video = video;
-            current.src = video.currentSrc;
-            if (previous && (previous.video !== video || previous.src !== current.src)) previous = null;
-            checkOfflinePoster(video, previous && current.time > previous.time &&
-                current.frames - current.dropped > previous.frames - previous.dropped);
-            if (previous) {
-                const seconds = (current.at - previous.at) / 1000 || 1;
-                samples.push({
-                    at: new Date().toISOString().slice(11, 19),
-                    fps: Math.round((current.frames - previous.frames - (current.dropped - previous.dropped)) / seconds),
-                    dropped: current.dropped - previous.dropped,
-                    rate: Math.round(((current.time - previous.time) / seconds) * 100) / 100,
-                    height: video.videoHeight,
-                    paused: video.paused,
-                });
-                if (samples.length > 120) samples.shift();
-            }
-            previous = current;
+            const quality = video.getVideoPlaybackQuality?.();
+            const frames = quality ? quality.totalVideoFrames - quality.droppedVideoFrames : 0;
+            const advancing = previous?.video === video && previous.src === video.currentSrc &&
+                video.currentTime > previous.time && frames > previous.frames;
+            checkOfflinePoster(video, advancing);
+            previous = { video, src: video.currentSrc, time: video.currentTime, frames };
         }, 1000);
     }
     function renderBanner(status) {
@@ -2052,31 +1936,19 @@ twitch-videoad.js text/javascript
             element = document.createElement('div');
             element.className = 'twitch-adblock-hq-overlay';
             Object.assign(element.style, {
-                position: 'absolute', inset: '0', zIndex: '1000', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                position: 'absolute', inset: '0', zIndex: '1000', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                 background: 'rgba(14, 14, 16, 0.92)', color: '#efeff1', font: '14px/1.4 sans-serif', textAlign: 'center', pointerEvents: 'none',
             });
-            const spinner = document.createElement('div');
-            Object.assign(spinner.style, {
-                width: '36px', height: '36px', margin: '0 auto 14px', borderRadius: '50%', boxSizing: 'border-box',
-                border: '4px solid rgba(255, 255, 255, 0.2)', borderTopColor: '#a970ff',
-            });
-            if (typeof spinner.animate === 'function') {
-                spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 1000, iterations: Infinity });
-            }
-            const heading = document.createElement('div');
-            heading.className = 'twitch-adblock-hq-overlay-title';
-            Object.assign(heading.style, { fontSize: '18px', fontWeight: '600' });
-            const text = document.createElement('div');
-            text.className = 'twitch-adblock-hq-overlay-detail';
-            Object.assign(text.style, { marginTop: '4px', opacity: '0.75' });
-            const box = document.createElement('div');
-            box.append(spinner, heading, text);
-            element.appendChild(box);
+            waitOverlay.heading = document.createElement('div');
+            Object.assign(waitOverlay.heading.style, { fontSize: '18px', fontWeight: '600' });
+            waitOverlay.text = document.createElement('div');
+            Object.assign(waitOverlay.text.style, { marginTop: '4px', opacity: '0.75' });
+            element.append(waitOverlay.heading, waitOverlay.text);
             player.appendChild(element);
             waitOverlay.element = element;
         }
-        element.querySelector('.twitch-adblock-hq-overlay-title').textContent = title;
-        element.querySelector('.twitch-adblock-hq-overlay-detail').textContent = detail || '';
+        waitOverlay.heading.textContent = title;
+        waitOverlay.text.textContent = detail || '';
         element.style.display = 'flex';
         if (!waitOverlay.visible) {
             waitOverlay.visible = true;
@@ -2321,65 +2193,17 @@ twitch-videoad.js text/javascript
             reloadPlayer(`playback stopped for ${Math.round(stuckFor / 1000)}s`, recovery.reloads > 1);
         }
     }
+    // Sample the player on demand. Keep only recent state changes between calls.
     function diagnostics() {
-        const player = findMediaPlayer();
-        let own = findVideo();
-        try {
-            own = (player && typeof player.getHTMLVideoElement === 'function' && player.getHTMLVideoElement()) || own;
-        } catch (err) {
-            // keep the DOM lookup
-        }
-        const videos = [...document.getElementsByTagName('video')].map((video) => {
-            const src = video.currentSrc || video.getAttribute('src') || '';
-            const quality = typeof video.getVideoPlaybackQuality === 'function' ? video.getVideoPlaybackQuality() : {};
-            let host = src;
-            try {
-                host = src.startsWith('blob:') ? 'blob' : src ? new URL(src, root.location.href).hostname : '';
-            } catch (err) {
-                // keep the raw value
-            }
-            return {
-                stream: video === own,
-                src: host,
-                display: getComputedStyle(video).display,
-                size: `${video.clientWidth}x${video.clientHeight}`,
-                decoded: `${video.videoWidth}x${video.videoHeight}`,
-                paused: video.paused,
-                muted: video.muted,
-                readyState: video.readyState,
-                time: Math.round(video.currentTime * 10) / 10,
-                frames: quality.totalVideoFrames,
-                dropped: quality.droppedVideoFrames,
-                hiddenAsAd: video.dataset.twitchAdblockHq === 'ad',
-            };
-        });
-        let playerState = null;
-        try {
-            playerState = player ? { state: typeof player.getState === 'function' ? player.getState() : null, quality: readQuality(player) } : null;
-        } catch (err) {
-            playerState = { error: String(err) };
-        }
-        const playerElement = document.querySelector('.video-player');
-        const report = {
+        const video = findVideo();
+        return {
             version: VERSION,
-            browser: navigator.userAgent,
-            settings,
             status: lastStatus,
             statusAgeSeconds: lastStatus ? Math.round((Date.now() - lastStatusAt) / 1000) : null,
-            backups: workerReport ? Object.assign({ ageSeconds: Math.round((Date.now() - workerReport.at) / 1000) }, { streams: workerReport.streams }) : null,
-            player: playerState,
-            offlineShown: !!playerElement && /\boffline\b/i.test(playerElement.innerText),
-            offlineArtworkSuppressed: !!suppressedPoster,
-            overlay: waitOverlay.reason ? { reason: waitOverlay.reason, visible: waitOverlay.visible, seconds: Math.round((Date.now() - waitOverlay.since) / 1000) } : null,
-            recovery: { armed: recovery.armedUntil > Date.now(), viewerPaused: recovery.viewerPaused, reloads: recovery.reloads, reloadable: !!findPlayerComponents().loader },
-            videos,
-            clientSideAds: { requests: clientAdRequests.total, byType: clientAdRequests.byType, lastSecondsAgo: clientAdRequests.lastAt ? Math.round((Date.now() - clientAdRequests.lastAt) / 1000) : null },
-            bonus: { enabled: settings.autoClaimBonus, clicks: bonus.clicks, lastClick: bonus.lastClickAt ? new Date(bonus.lastClickAt).toISOString().slice(11, 19) : null, available: !!findBonusButton() },
-            playbackLastMinute: samples.slice(-60).map((s) => `${s.at} ${s.fps}fps dropped:${s.dropped} speed:${s.rate} ${s.height}p${s.paused ? ' paused' : ''}`),
-            events: events.slice(-60),
+            video: video && { height: video.videoHeight, paused: video.paused, readyState: video.readyState },
+            recovery: { viewerPaused: recovery.viewerPaused, reloads: recovery.reloads },
+            events: events.slice(),
         };
-        console.log(`[TwitchAdBlockHQ] diagnostics\n${JSON.stringify(report, null, 1)}`);
-        return report;
     }
     function exposeApi() {
         root.twitchAdBlockHQ = Object.freeze({
@@ -2398,19 +2222,13 @@ twitch-videoad.js text/javascript
                 return Object.assign({}, settings);
             },
             status: () => lastStatus,
-            // Snapshot of playback, video elements and recent actions, for bug reports.
             diagnostics,
-            // Pretend the player's session shows an ad. includeBackups also pretends full quality backups do.
-            simulateAd(seconds = 60, includeBackups = false) {
-                broadcast({ type: 'simulate-ad', seconds, includeBackups });
-            },
         });
     }
     hookFetch();
     hookWorker();
     startDisplayAdGuard();
-    startBonusClaimer();
-    startPlaybackSampler();
+    startOfflinePosterGuard();
     startPlaybackRecovery();
     exposeApi();
     console.log(`[TwitchAdBlockHQ] v${VERSION} active (fallback: ${settings.fallbackMode})`);
