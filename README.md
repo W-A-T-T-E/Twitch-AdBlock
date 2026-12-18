@@ -74,9 +74,17 @@ twitch.tv##+js(twitch-videoad)
 
 ![My filters with the Twitch filter on its own line and Apply changes highlighted](./docs/images/filters.png)
 
-**Restart Firefox** and open a Twitch live stream.
+**First, reload your Twitch tab** or open a live stream in a new tab. If uBlock Origin is still downloading the script, give it a moment and reload the tab again.
+
+**If reloading doesn’t work, quit Firefox completely.** Close all Firefox windows, including any private windows. On macOS, use **Firefox → Quit Firefox** (**Cmd+Q**). Once Firefox has fully closed, reopen it once and visit Twitch.
+
+> **After restarting Firefox, the Twitch tab may stay blank with a spinning loading icon.** uBlock Origin can temporarily pause page loads while it prepares its filter lists and scripts. If it needs to download any of them, this can take longer. [Give uBlock Origin time to finish](#why-is-the-tab-blank-right-after-firefox-starts) before trying to reload the tab.
 
 ## Troubleshooting
+
+### Why is the tab blank right after Firefox starts?
+
+On startup, uBlock Origin can [pause network requests while it loads filter lists](https://github.com/gorhill/uBlock/wiki/Dashboard:-Filter-lists#suspend-network-activity-until-all-filter-lists-are-loaded). If it also needs to [download the script](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238), a slow download can delay the page before the script runs. Leave Firefox open and reload the tab once uBlock Origin is ready.
 
 ### Why am I still seeing Twitch ads?
 
@@ -97,7 +105,7 @@ The script can temporarily use a lower resolution when that’s the only ad-free
 * **Remove:**
   * Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
 
-After editing the URL or filter, apply your changes and restart Firefox.
+After editing the URL or filter, apply your changes and reload any open Twitch tabs. If the change doesn’t take effect, follow the [restart instructions and startup warning in step 3](#3-add-the-twitch-filter).
 
 ## Privacy
 
