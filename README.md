@@ -2,7 +2,7 @@
 
 Block pre-roll and mid-roll ads on Twitch live streams with [uBlock Origin](https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/). This script looks for an ad-free Twitch stream at your selected quality. If every source shows ads, playback waits until live video returns.
 
-[Setup](#how-to-block-twitch-ads-in-firefox) · [Troubleshooting](#troubleshooting) · [Privacy](#privacy) · [Contributing](#contributing) · [Credits](#credits) · [MIT license](#license)
+[Setup](#how-to-block-twitch-ads-in-firefox) · [Updates](#updates-and-removal) · [Troubleshooting](#troubleshooting) · [Privacy](#privacy) · [Contributing](#contributing) · [Credits](#credits) · [MIT license](#license)
 
 ## How to block Twitch ads in Firefox
 
@@ -13,10 +13,18 @@ Use **Firefox with the full uBlock Origin extension**. These steps require the a
 1. Click the **uBlock Origin** icon in Firefox and open the **Dashboard**.
 2. Under **Settings**, check **I am an advanced user** and click the gears next to it.
 3. Find [`userResourcesLocation`](https://github.com/gorhill/uBlock/wiki/Advanced-settings#userresourceslocation) with **Ctrl+F**. Save its current value so you can undo the change.
-4. Replace `unset` or your previous Twitch script URL with the address below. Keep any unrelated URLs separated by spaces. Click **Apply changes**.
+4. Replace `unset` or your previous Twitch script URL with **one** of the URLs below. Keep unrelated URLs separated by spaces. Click **Apply changes**.
+
+**Automatic updates** — Use this URL once to follow `main`. Future changes to the script will run on Twitch when uBlock Origin refreshes the resource. Choose this option if you trust future changes from this repository.
 
 ```text
-https://raw.githubusercontent.com/W-A-T-T-E/Twitch-AdBlock/51177eb501b552a0fae3dc3ad744cce6775123c7/twitch-adblock-ublock-origin.js
+https://raw.githubusercontent.com/W-A-T-T-E/Twitch-AdBlock/main/twitch-adblock-ublock-origin.js
+```
+
+**Fixed version** — Use this URL instead to stay on `1.3.4-handoff.10` until you choose to update.
+
+```text
+https://raw.githubusercontent.com/W-A-T-T-E/Twitch-AdBlock/22cb7ac2f7a4fe978dcda5ec30f39fd60b0b5034/twitch-adblock-ublock-origin.js
 ```
 
 ### 2. Add the Twitch filter
@@ -35,18 +43,20 @@ twitch.tv##+js(twitch-videoad)
 
 Check that the URL is in `userResourcesLocation` and the filter is in **My filters**. Leave the URL out of **Filter lists**.
 
-To check whether the script loaded, open the Firefox Web Console in the Twitch tab with **Ctrl+Shift+K** (**Cmd+Option+K** on Mac), reload the page and look for `[TwitchAdBlockHQ] v1.3.4-handoff.9 active`.
+To check the installed version, open the Firefox Web Console in the Twitch tab with **Ctrl+Shift+K** (**Cmd+Option+K** on Mac), reload the page and search for `[TwitchAdBlockHQ]`. The startup message includes the version, for example `v1.3.4-handoff.10 active`.
 
 ### Why does the video switch to 360p or pause?
 
 The script can temporarily use a lower resolution when that’s the only ad-free option. Preloading backup video uses extra bandwidth. During a channel-wide ad break, all available sources may show ads at once. The player then waits for live video to return.
 
-## Update or remove
+## Updates and removal
 
-- **Update** – The URL is pinned to a specific version. To upgrade, replace it with the latest URL from this README.
-- **Remove** – Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
+- **Switch from a fixed version** — Replace your old URL with the [automatic URL](#1-add-the-script-url) once. Keep the existing filter.
+- **Automatic updates** — Leave automatic filter list updates enabled in uBlock Origin. When uBO [updates filter assets](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1662-L1672), it [reloads custom resources](https://github.com/gorhill/uBlock/blob/1.77.4/src/js/storage.js#L1192-L1238). Updates can take time. Reload open Twitch tabs after a refresh to use the new script.
+- **Manual updates** — Replace the fixed URL with the new fixed URL from this README when you want to upgrade.
+- **Remove** — Restore the original value of `userResourcesLocation` and remove the filter if you added it during setup.
 
-Apply your changes and restart Firefox.
+After editing the URL or filter, apply your changes and restart Firefox.
 
 ## Privacy
 
